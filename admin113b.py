@@ -12,6 +12,3 @@ def admin113b():
         b = int(result[0])  
     cursor.execute('''UPDATE coins SET remain = ? WHERE face = ?;''', (b+d, a))
     conn.commit()
-
-
-#complete

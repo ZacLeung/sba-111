@@ -5,4 +5,3 @@ def admin112d():
     for row in rows:
         print(dict(row))
 
-#complete

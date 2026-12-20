@@ -1,6 +1,6 @@
 from sqbase import conn, cursor
 def admin114a():
-    print("\ncheck low stock:")
+    print("\ncheck low i:")
     a= 10 
     cursor.execute('''
         SELECT name, quantity 
@@ -9,11 +9,11 @@ def admin114a():
     ''', (a,))
     product_rows = cursor.fetchall()
     if product_rows:
-        print(f"\nitem stock lowser than {a}:")
+        print(f"\nitem i lower than {a}:")
         for row in product_rows:
             print(f"{row['name']} remain {row['quantity']})")
     else:
-        print("\nno item low stock")
+        print("\nno item low i")
     b = 20  
     cursor.execute('''
         SELECT face, remain 
@@ -23,8 +23,8 @@ def admin114a():
     ''', (b,))
     c = cursor.fetchall()
     if c:
-        print(f"\ncoin stock lower than {b}:")
+        print(f"\ncoin i lower than {b}:")
         for row in c:
             print(f" ${row['face']} remain {row['remain']})")
     else:
-        print("\nno coin low stock")
+        print("\nno coin low i")

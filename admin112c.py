@@ -8,9 +8,5 @@ def admin112c():
     b=input('new name:')
     c=int(input('new price:'))
     d=int(input('new quantity:'))
-    cursor.execute('''
-        UPDATE products SET name = ?, price = ?, quantity = ? WHERE pid = ?;''', (b, c, d, a))
+    cursor.execute('''UPDATE products SET name = ?, price = ?, quantity = ? WHERE pid = ?;''', (b, c, d, a))
     conn.commit()
-
-
-#complete

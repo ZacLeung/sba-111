@@ -14,32 +14,39 @@
         AUTOINCREMENT：自動遞增
 */
 
--- 1. 建立商品表
 CREATE TABLE IF NOT EXISTS products (
     pid INTEGER PRIMARY KEY AUTOINCREMENT,
-    name varchar(114514),                          -- 貨品名稱
-    price REAL,                                     -- 貨品價格 (以整數表示，單位為元)                    
-    quantity INT                                   -- 庫存量
+    name VARCHAR(114514),
+    price REAL NOT NULL CHECK (price >= 0),
+    quantity INT NOT NULL CHECK (quantity >= 0)
 );
-
--- 2. 建立硬幣表
+CREATE TRIGGER IF NOT EXISTS trg_products_insert_positive
+BEFORE INSERT ON products
+FOR EACH ROW
+WHEN NEW.price <= 0 OR NEW.quantity <= 0
+BEGIN
+    SELECT RAISE(ABORT, 'price and quantity must be > 0 on insert');
+END;
 CREATE TABLE IF NOT EXISTS coins (
-    cid INTEGER PRIMARY KEY AUTOINCREMENT,
-    face varchar(114514) UNIQUE,                   -- 硬幣面值
-    remain   INT                                   -- 硬幣數量
+    cid    INTEGER PRIMARY KEY AUTOINCREMENT,
+    face   INTEGER NOT NULL UNIQUE CHECK (face IN (1, 2, 5, 10)),
+    remain INTEGER NOT NULL DEFAULT 0 CHECK (remain >= 0)
 );
-
--- 3. 建立交易表 (包含外鍵)
+CREATE TRIGGER IF NOT EXISTS trg_coins_insert_positive
+BEFORE INSERT ON coins
+FOR EACH ROW
+WHEN NEW.remain <= 0
+BEGIN
+    SELECT RAISE(ABORT, 'remain must be > 0 on insert');
+END;
 CREATE TABLE IF NOT EXISTS transactions (
     tid INTEGER PRIMARY KEY AUTOINCREMENT,
-    pid INT,                                       -- 外鍵碼，連結至 products.pid
-    paid TINYINT,                                  -- 支付金額
-    change TINYINT,                                -- 找零金額
-    tdate DATETIME,                                -- 交易日期及時間
-    FOREIGN KEY (pid) REFERENCES products(pid)     -- 建立外鍵碼連結至 products.pid
+    pid INT,                                      
+    paid TINYINT,                                  
+    change TINYINT,                             
+    tdate DATETIME,                             
+    FOREIGN KEY (pid) REFERENCES products(pid)    
 );
-
--- 4. 插入初始測試數據
 INSERT INTO products (name, price, quantity) VALUES ('Lemon Tea', 8, 20);
 INSERT INTO products (name, price, quantity) VALUES ('milk Tea',15, 20);
 INSERT INTO products (name, price, quantity) VALUES ('cola',7, 30);

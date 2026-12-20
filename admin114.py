@@ -2,7 +2,10 @@ from sqbase import conn, cursor
 from admin114a import *
 def admin114():
     print("\nreport:")
-    cursor.execute('''SELECT products.name, COUNT(transactions.tid) as sales_count,SUM(transactions.paid - transactions.change) as total_revenue FROM transactions JOIN products ON transactions.pid = products.pid GROUP BY products.name;''')
+    cursor.execute('''SELECT products.name, COUNT(transactions.tid) 
+    as sales_count,SUM(transactions.paid - transactions.change) as 
+    total_revenue FROM transactions JOIN products ON transactions.pid = products.pid 
+    GROUP BY products.name;''')
     b = cursor.fetchall()
     g = 0
     if b:
@@ -16,7 +19,7 @@ def admin114():
         print(f"total sale: ${g}")
     else:
         print("no record")
-    a=input('check remain with low stock?\n 1=true 2=false')
+    a=input('check remain with low i?\n 1=true 2=false')
     if a=='1':
         admin114a()
     else:

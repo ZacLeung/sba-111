@@ -10,5 +10,5 @@ def user113a():
     if b>0:
         user113b(a)
     else:
-        print('item out of stock of not available\nplease retake the payment')
+        print('item out of i or not available\nplease retake the payment')
         homepage()

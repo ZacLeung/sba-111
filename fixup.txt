@@ -1,0 +1,23 @@
+1 clr
+2 clr
+3 clr
+4 c
+5 clr
+6 clr
+7 clr
+8 clr
+9.1 clr
+9.2 ignore
+9.3 ignore
+10 ignore
+11 ignore
+12 clr
+13 clr
+14 clr
+15 ignore
+16 clr
+
+
+
+
+# compltet

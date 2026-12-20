@@ -1,0 +1,377 @@
+以下針對這份 ICT SBA 簡報（47 頁）所列的 **16 項未滿分項目**逐一提供具體修正方案、補充說明與可直接套用的 SQL／Python 程式碼。整份簡報的原本內容包含系統功能、軟硬件規格、資料庫結構、模組化程式碼、測試紀錄與改善建議。
+
+---
+
+### 1. 設計大綱（原 0.5/1，P.2）
+
+**修正重點：** 補充問題背景、痛點與核心技術選型理由，而非僅列角色與功能。
+
+* **問題背景：** 傳統自助售賣機若缺乏清晰庫存與找續管理，容易出現缺貨仍收款、硬幣找續耗盡或帳目與實物不符的問題。
+* **核心設計目標：** 建立一套本地化且具資料持久化能力的智能售賣機原型系統，支援管理員維護商品、硬幣與報表，並讓顧客完成瀏覽、付款、找續與交易紀錄更新。
+* **技術選型理由：**
+* **Python：** 語法簡潔、開發效率高，內建 `sqlite3` 與 `hashlib`，適合快速建構 CLI 原型與模組化邏輯。
+* **SQLite：** 零設定、單檔本地資料庫（`vending.db`），適合單機或嵌入式售賣機終端儲存商品、硬幣與交易紀錄。
+
+
+
+---
+
+### 2. 所需硬件（原 0.5/1，P.3）
+
+**修正重點：** 補齊網絡設備與售賣機終端硬件，並為每項硬件寫明選擇原因與規格定位。
+
+* **主機／控制端（Celeron G1610 或以上、8GB DDR3 RAM、16GB SSD、H61 主機板）：** 作為本地控制與運算單元，低功耗且足以應付文字介面與 SQLite 讀寫；SSD 比傳統硬碟更抗震、讀寫更快，適合售賣機環境。
+* **售賣機終端硬件：**
+* **錢幣辨識器與找幣器（Coin Acceptor & Hopper/Dispenser）：** 負責辨識 `$1`、`$2`、`$5`、`$10` 硬幣並按找續結果吐出硬幣。
+* **貨道驅動／出货模組（Vending Coil / Motor Controller）：** 根據選定商品 `pid` 觸發對應貨道出貨。
+* **顯示器與輸入裝置（LCD 螢幕與實體按鍵／數字鍵盤）：** 顯示商品資訊、價格與操作提示，供顧客與管理員互動。
+
+
+* **網絡設備（路由器 Router、交換器 Switch、防火牆 Firewall）：** 若需將銷售紀錄同步至後端伺服器或進行遠端監控，需透過交換器與路由器連接區域網／互聯網，並以防火牆隔離外部未授權存取。
+
+---
+
+### 3. 軟件需求（原 0.5/1，P.4）
+
+**修正重點：** 明確寫出各軟件的用途與選擇原因，並修正版本／名稱表述。
+
+* **作業系統（Windows 7 或以上）：** 驅動程式與桌面執行環境相容性高，便於在既有 PC 測試與部署。
+* **程式語言（Python 3.7 或以上）：** 支援型別提示、f-string 格式化與標準函式庫（`sqlite3`、`hashlib`），方便維護與跨版本執行。
+* **開發環境（VS Code 1.70.3）：** 輕量級編輯器，支援 Python 語法高亮、終端機整合與除錯，適合在舊款 Windows 環境流暢運作。
+* **資料庫與管理工具（SQLite3／`sqlite3` 模組與 SQLite3 Editor）：** 本地關聯式資料庫無需獨立資料庫伺服器即可運作；搭配圖形化檢視工具可快速檢查資料表內容與除錯。
+
+---
+
+### 4. 用戶界面 (草圖, 流程)（原 0.5/1，P.7-8）
+
+**修正重點：** 修正 P.7 與 P.8 重複問題（P.7 應為管理員流程圖，P.8 應為顧客流程圖），並新增**文字版 UI 線框圖／畫面草圖**。
+
+#### 顧客端畫面草圖（CLI 線框示意）
+
+```text
++-------------------------------------------------------+
+|              SMART VENDING MACHINE (USER)             |
++-------------------------------------------------------+
+| 1. Browse Items (商品瀏覽)                            |
+| 2. Buy Item     (購買商品)                            |
+| 3. Exit         (返回主頁)                            |
++-------------------------------------------------------+
+| Please enter your choice [1-3]: _                     |
++-------------------------------------------------------+
+
+[購買與找續畫面示意]
+Available Items:
+  ID: 1 | Lemon Tea | $8  | Stock: 18
+  ID: 2 | Milk Tea  | $15 | Stock: 19
+Enter Product ID: 1
+Inserted Amount ($): 10
+Change: $2 ($2 x 1)
+Receipt #5 | Lemon Tea | Paid: $10 | Change: $2
+
+```
+
+#### 管理員端畫面草圖（CLI 線框示意）
+
+```text
++-------------------------------------------------------+
+|               ADMIN CONTROL PANEL                     |
++-------------------------------------------------------+
+| 1. Product CRUD      (商品維護)                       |
+| 2. Coin Inventory    (硬幣存倉管理)                   |
+| 3. Sales & Low Stock (銷售報表與低庫存預警)           |
+| 4. Add Admin Account (新增管理員帳號)                 |
+| 5. Exit              (登出並返回主頁)                 |
++-------------------------------------------------------+
+| Select option [1-5]: _                                |
++-------------------------------------------------------+
+
+```
+
+---
+
+### 5. 設計及建立數據庫 (建立表格,設計欄位,定義數據類型)（原 1.5/2，P.10-13, P.16）
+
+**修正重點：** 補齊核心資料表的 `CREATE TABLE` SQL 語句，並將 `coins.face` 改為 `INTEGER`（整數面值），避免字串排序或算術運算錯誤。
+
+```sql
+CREATE TABLE IF NOT EXISTS admins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS products (
+    pid INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    price INTEGER NOT NULL CHECK (price > 0),
+    quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS coins (
+    cid INTEGER PRIMARY KEY AUTOINCREMENT,
+    face INTEGER NOT NULL UNIQUE CHECK (face IN (1, 2, 5, 10)),
+    remain INTEGER NOT NULL DEFAULT 0 CHECK (remain >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS transactions (
+    tid INTEGER PRIMARY KEY AUTOINCREMENT,
+    pid INTEGER NOT NULL,
+    paid INTEGER NOT NULL CHECK (paid > 0),
+    change INTEGER NOT NULL CHECK (change >= 0),
+    tdate TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pid) REFERENCES products(pid)
+);
+
+```
+
+---
+
+### 6. 數據輸入（原 1.5/2，P.15, P.17-22, P.26, P.29, P.31-34）
+
+**修正重點：** 補齊簡報中遺漏的 `user113b`（顧客投幣付款輸入）程式碼，支援逐枚或累加投入硬幣（`$1`、`$2`、`$5`、`$10`）。
+
+```python
+ALLOWED_COINS = (1, 2, 5, 10)
+
+def user113b(pid: int, price: int) -> int:
+    """接收顧客投入金額，回傳總投入金額；若取消則回傳 -1"""
+    total_paid = 0
+    print(f"Item price: ${price}. Accepted coins: {ALLOWED_COINS}")
+    while total_paid < price:
+        raw = input("Insert coin (1/2/5/10, or 'c' to cancel): ").strip().lower()
+        if raw == "c":
+            print(f"Transaction cancelled. Refunding ${total_paid}.")
+            return -1
+        try:
+            coin = int(raw)
+        except ValueError:
+            print("Invalid input. Please enter a valid coin value.")
+            continue
+        if coin not in ALLOWED_COINS:
+            print(f"Unsupported coin: ${coin}. Allowed: {ALLOWED_COINS}")
+            continue
+        total_paid += coin
+        print(f"Current inserted: ${total_paid} / ${price}")
+    return total_paid
+
+```
+
+---
+
+### 7. 有效性檢驗（原 0.5/2，P.17, P.26, P.29, P.34）
+
+**修正重點：** 加入整數型別檢驗、正數／非負範圍檢驗、商品／硬幣 ID 存在性檢驗、付款金額足夠性檢驗與硬幣庫存足夠性檢驗。
+
+```python
+def read_int(prompt: str, min_val: int | None = None, max_val: int | None = None) -> int:
+    while True:
+        try:
+            val = int(input(prompt).strip())
+        except ValueError:
+            print("Error: Please enter a valid integer.")
+            continue
+        if min_val is not None and val < min_val:
+            print(f"Error: Value must be at least {min_val}.")
+            continue
+        if max_val is not None and val > max_val:
+            print(f"Error: Value must be at most {max_val}.")
+            continue
+        return val
+
+def read_non_empty_str(prompt: str) -> str:
+    while True:
+        s = input(prompt).strip()
+        if s:
+            return s
+        print("Error: Input cannot be empty.")
+
+```
+
+在購買與管理員功能中需搭配檢查：
+
+* 商品存在且 `quantity > 0`；若 `quantity == 1`，瀏覽時應顯示 `quantity >= 1`（原 `quantity > 1` 會漏掉最後 1 件庫存）。
+* 投入總額 `paid >= price`；若 `paid < price` 應提示不足並退回已投金額。
+* 找續金額 `change = paid - price` 必須能由現有 `coins.remain` 湊出，否則中斷交易並退回款項。
+* 新增／修改商品時 `price > 0`、`quantity >= 0`；補充硬幣時 `face in (1, 2, 5, 10)` 且 `add_qty > 0`。
+
+---
+
+### 8. 用戶界面 (指示清晰,合理)（原 1/2，P.15, P.18, P.27, P.31-32）
+
+**修正重點：** 統一提示文字語言（建議全英文或全繁體中文）、修正拼寫錯誤（如 `receipt`、`coin`、`available`、`quantity`、`insufficient`），並將 `dict(row)` 改為對齊欄位格式的表格或列印語句。
+
+```python
+def print_products(rows) -> None:
+    if not rows:
+        print("No available products.")
+        return
+    print(f"{'ID':<4} {'Name':<16} {'Price':<8} {'Stock':<6}")
+    print("-" * 38)
+    for r in rows:
+        pid = r["pid"] if "pid" in r.keys() else "-"
+        stock = r["quantity"] if "quantity" in r.keys() else "-"
+        print(f"{str(pid):<4} {str(r['name']):<16} ${r['price']:<7} {str(stock):<6}")
+
+```
+
+---
+
+### 9. 算法設計 (編寫格式,適當註釋,算法邏輯,功能提供)（原 1.5/3，P.14-29, P.31-37）
+
+**修正重點：** 修正三大邏輯錯誤、替換單字母變數（`a`/`b`/`c`）為語意化名稱、補上註釋，並將貪心找續改為**考慮硬幣庫存上限**的找續演算法。
+
+1. **修正 `user112` 條件恆真問題：**
+原本 `if a==' T' or 't' or 't':` 因為非空字串 `'t'` 在 Python 中永遠為 `True`，導致選 `'F'` 也會跳轉購買。應改為：
+```python
+choice = input("Buy an item? (T: Yes / F: No): ").strip().upper()
+if choice == "T":
+    user113()
+
+```
+
+
+2. **修正 `user113d` 參數順序與銷售額計算錯誤：**
+原呼叫 `user113d(a, b, c)` 與 `VALUES (?, ?, ?, CURRENT_TIMESTAMP), (a, c, b)` 易混淆 `paid` 與 `change`，且報表若用 `SUM(paid - change)` 會等於商品售價，但若 `change` 誤寫成價格就會導致營收算錯。應明確具名參數：
+```python
+def record_transaction(pid: int, paid: int, change: int) -> dict | None:
+    cursor.execute(
+        "INSERT INTO transactions (pid, paid, change, tdate) VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
+        (pid, paid, change),
+    )
+    conn.commit()
+    cursor.execute(
+        """
+        SELECT t.tid, p.name, t.paid, t.change, (t.paid - t.change) AS net_sale, t.tdate
+        FROM transactions t
+        JOIN products p ON t.pid = p.pid
+        ORDER BY t.tid DESC LIMIT 1
+        """
+    )
+    row = cursor.fetchone()
+    return dict(row) if row else None
+
+```
+
+
+3. **修正找續演算法（加入硬幣庫存檢查）：**
+```python
+def calculate_change_with_stock(change_needed: int, coin_stock: dict[int, int]) -> dict[int, int] | None:
+    """
+    根據找續金額與各面額剩餘數量計算所需硬幣張數。
+    coin_stock: {10: remain_10, 5: remain_5, 2: remain_2, 1: remain_1}
+    若庫存不足以湊出找續金額，回傳 None。
+    """
+    remaining = change_needed
+    dispensed = {10: 0, 5: 0, 2: 0, 1: 0}
+    for face in (10, 5, 2, 1):
+        available = max(0, coin_stock.get(face, 0))
+        needed = min(remaining // face, available)
+        dispensed[face] = needed
+        remaining -= needed * face
+    return dispensed if remaining == 0 else None
+
+```
+
+
+
+---
+
+### 10. 算法可重用性 (函數 / 子函數)（原 1.5/2，P.6, P.14-29, P.31-37）
+
+**修正重點：** 為函數加上清楚的語意名稱與 Docstring，並抽離共用輸入驗證（`read_int`、`read_non_empty_str`）與共用資料庫查詢／更新子函數（如 `get_product_by_id`、`get_all_coin_stock`），避免各模組重複撰寫 `SELECT` 與 `input()` 轉換邏輯。
+
+---
+
+### 11. 錯誤處理（原 0.5/2，P.14, P.29）
+
+**修正重點：** 移除裸 `except:`，改用具體例外型別（`sqlite3.Error`、`ValueError`），並確保查詢結果為 `None` 時安全返回而不產生 `UnboundLocalError`。
+
+```python
+def delete_product_safe(pid: int) -> bool:
+    try:
+        cursor.execute("SELECT pid FROM products WHERE pid = ?", (pid,))
+        if cursor.fetchone() is None:
+            print(f"Product ID {pid} not found.")
+            return False
+        cursor.execute("DELETE FROM products WHERE pid = ?", (pid,))
+        conn.commit()
+        print(f"Product ID {pid} deleted successfully.")
+        return True
+    except sqlite3.Error as exc:
+        conn.rollback()
+        print(f"Database error while deleting product: {exc}")
+        return False
+
+```
+
+---
+
+### 12. 報表輸出 (輸出格式,結果)（原 1.5/2，P.27-28）
+
+**修正重點：** 修正銷售總額計算（以 `SUM(transactions.paid - transactions.change)` 計算實際售出金額），並補齊**商品低庫存（`< 10`）與硬幣低庫存（`< 20`）預警**的輸出範例。
+
+```text
+=== SALES REPORT ===
+Item             | Sold | Revenue
+----------------------------------
+Lemon Tea        | 2    | $16
+Milk Tea         | 1    | $15
+Cola             | 2    | $14
+----------------------------------
+Total Sales: $45
+
+=== LOW STOCK WARNING ===
+[Products < 10]
+  (None)
+[Coins < 20]
+  $10 coin remain: 19
+
+```
+
+---
+
+### 13. 測試計畫 (測試目的,測試數據,成效指標)（原 2.5/3，P.39-45）
+
+**修正重點：** 刪除 P.40 誤植的「影片管理功能／刪除影片」，改為「商品管理功能／刪除商品」，並明確列出可量化的**成效指標（KPI／通過標準）**，例如：
+
+* **準確性指標：** 100% 正常交易與 CRUD 操作的資料庫數值與預期完全一致，找續面額總和等於 `paid - price`。
+* **完整性指標：** 所有已列功能與報表項目皆有對應測試案例，無漏算交易紀錄。
+* **容錯能力指標：** 輸入非整數、負數、不存在的 `pid`、餘額不足或找幣庫存不足時，系統均能攔截並提示訊息，且不發生未捕獲例外崩潰。
+
+---
+
+### 14. 測試完整性 (覆蓋範圍)（原 2.5/3，P.41-45）
+
+**修正重點：** 補齊原本遺漏的兩類測試案例（**銷售總額報表**與**非數字／非法輸入**）：
+
+| 測試編號 | 測試功能 | 測試數據／方法 | 預期結果 |
+| --- | --- | --- | --- |
+| TC-16 | 銷售總額報表 | 執行 `admin114()` 查詢已完成的 `transactions` 紀錄 | 正確列出各商品售出數量、單項收入與總銷售額，無遺漏 |
+| TC-17 | 非數字輸入容錯 | 在價格、庫存或金額提示輸入 `"abc"` 或空白字元 | 捕獲 `ValueError` 並提示重新輸入，程式不崩潰 |
+| TC-18 | 負數／零值輸入容錯 | 新增商品時輸入價格 `-5` 或庫存 `-10` | 拒絕輸入並提示數值須為正數／非負數，不寫入錯誤資料 |
+
+---
+
+### 15. 測試結果 (評估及跟進)（原 1.5/3，P.41-46）
+
+**修正重點：** 補上實際測試執行紀錄／截圖、修正後程式碼，以及**重測驗證結果**。
+
+* **跟進做法：** 針對 P.45 發現的 3 項失敗（硬幣庫存不足找續、投幣金額不足、刪除不存在商品）及上述邏輯／例外問題更新程式碼後，重新執行對應測試案例（TC-13、TC-14、TC-15 與 TC-16～TC-18），並附上更新前後的執行輸出截圖與「已修正並通過重測」狀態。
+
+---
+
+### 16. 符合構思需求（原 0/4，N/A）
+
+**修正重點：** 在簡報最後新增獨立章節「系統需求符合度評估」，逐項對照 P.2 設計的功能需求，說明已完成、已修正與尚待擴充（如 P.47 提及的 GUI、多支付方式、購物車）的部分。
+
+| 需求項目 | 系統實作狀態 | 評估說明 |
+| --- | --- | --- |
+| 商品 CRUD 維護 | 已完成並修正驗證 | 支援新增、查詢、修改與刪除商品，並加入存在性與數值檢查 |
+| 硬幣存倉管理 | 已完成並修正邏輯 | 支援查看與補充 `$1`、`$2`、`$5`、`$10` 硬幣庫存，找續時會核對庫存 |
+| 銷售總額與低庫存報表 | 已完成並修正計算 | 正確統計銷售總額並列出庫存低於門檻的商品與硬幣 |
+| 顧客瀏覽、購買、找續與更新 | 已完成並補齊流程 | 支援顯示可用商品、檢查庫存與付款金額、計算最少硬幣找續並更新三張表 |
+| 圖形介面／多元支付／購物車 | 列為後續延伸功能 | 目前以 CLI 單品現金交易為主，符合原型階段範圍 |
+
+---
+
+如果你希望我幫你把這些修正整合進一份完整的 Python 專案檔或整理成簡報各頁逐字稿，隨時告訴我你想從哪一部分開始。
